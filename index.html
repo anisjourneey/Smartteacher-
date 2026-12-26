@@ -1,0 +1,347 @@
+```html
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SMART TEACHER – Administrasi Kelas</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Inter Font -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <!-- SheetJS (Excel Import/Export) -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    :root {
+      --theme-primary: #059669;
+      --theme-primary-dark: #047857;
+      --theme-primary-light: #ecfdf5;
+      --theme-ring: rgba(5, 150, 105, 0.25);
+    }
+
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+
+    .theme-bg { background-color: var(--theme-primary); }
+    .theme-bg-hover:hover { background-color: var(--theme-primary-dark); }
+    .theme-text { color: var(--theme-primary); }
+    .theme-border { border-color: var(--theme-primary); }
+    .theme-soft { background-color: var(--theme-primary-light); color: var(--theme-primary-dark); }
+
+    /* Custom Scrollbar for wide tables */
+    .table-scroll::-webkit-scrollbar { height: 8px; width: 8px; }
+    .table-scroll::-webkit-scrollbar-track { background: #f1f5f9; border-radius: 9999px; }
+    .table-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    .table-scroll::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+    /* Attendance Status Colors */
+    .att-H { background-color: #dcfce7; color: #166534; border-color: #86efac; }
+    .att-S { background-color: #dbeafe; color: #1e40af; border-color: #93c5fd; }
+    .att-I { background-color: #fef9c3; color: #854d0e; border-color: #fde047; }
+    .att-A { background-color: #fee2e2; color: #991b1b; border-color: #fca5a5; }
+
+    /* Print Styling */
+    @media print {
+      @page {
+        size: A4 var(--print-orientation, portrait);
+        margin: 10mm;
+      }
+      body {
+        background: #ffffff !important;
+        color: #000000 !important;
+        font-size: 10px !important;
+      }
+      .no-print, #sidebar, #mobile-header, #toast-container, .modal-backdrop {
+        display: none !important;
+      }
+      #main-content {
+        margin: 0 !important;
+        padding: 0 !important;
+        width: 100% !important;
+      }
+      .print-only {
+        display: block !important;
+      }
+      .print-card {
+        box-shadow: none !important;
+        border: none !important;
+        padding: 0 !important;
+      }
+      table {
+        border-collapse: collapse !important;
+        width: 100% !important;
+        page-break-inside: auto;
+      }
+      tr {
+        page-break-inside: avoid;
+        page-break-after: auto;
+      }
+      th, td {
+        border: 1px solid #334155 !important;
+        padding: 3px 4px !important;
+      }
+    }
+    .print-only { display: none; }
+  </style>
+</head>
+<body class="overflow-x-hidden">
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm"></div>
+
+  <!-- Mobile Top Bar -->
+  <header id="mobile-header" class="lg:hidden sticky top-0 z-30 flex items-center justify-between px-4 py-3 bg-white border-b border-slate-200 shadow-sm">
+    <div class="flex items-center gap-2.5">
+      <img id="mobile-logo" src="https://placehold.co/40x40/059669/ffffff?text=ST" alt="Logo" onerror="this.src='https://placehold.co/40x40/059669/ffffff?text=ST'" class="w-9 h-9 rounded-lg object-cover border border-slate-200" />
+      <div>
+        <div id="mobile-app-name" class="font-bold text-sm leading-tight text-slate-900">SMART TEACHER</div>
+        <div id="mobile-school-name" class="text-[11px] text-slate-500 truncate max-w-[180px]">Administrasi Kelas</div>
+      </div>
+    </div>
+    <button onclick="toggleSidebar(true)" class="p-2 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50" aria-label="Buka Menu">
+      <i data-lucide="menu" class="w-5 h-5"></i>
+    </button>
+  </header>
+
+  <!-- Sidebar Overlay (Mobile) -->
+  <div id="sidebar-overlay" onclick="toggleSidebar(false)" class="fixed inset-0 bg-slate-900/50 z-40 hidden lg:hidden"></div>
+
+  <div class="flex min-h-screen">
+    <!-- Sidebar Navigation -->
+    <aside id="sidebar" class="fixed lg:sticky top-0 left-0 z-50 h-screen w-72 bg-white border-r border-slate-200 flex flex-col transition-transform duration-200 -translate-x-full lg:translate-x-0">
+      <!-- Brand Header -->
+      <div class="p-4 border-b border-slate-100 flex items-center justify-between">
+        <div class="flex items-center gap-3 min-w-0">
+          <img id="sidebar-logo" src="https://placehold.co/48x48/059669/ffffff?text=ST" alt="Logo Sekolah" onerror="this.src='https://placehold.co/48x48/059669/ffffff?text=ST'" class="w-11 h-11 rounded-xl object-cover border border-slate-200 shrink-0" />
+          <div class="min-w-0">
+            <h1 id="sidebar-app-name" class="font-extrabold text-sm text-slate-900 truncate">SMART TEACHER</h1>
+            <p id="sidebar-school-name" class="text-xs text-slate-500 truncate">SD Negeri 01 Nusantara</p>
+          </div>
+        </div>
+        <button onclick="toggleSidebar(false)" class="lg:hidden p-1.5 rounded-lg text-slate-500 hover:bg-slate-100">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- Active Class Selector -->
+      <div class="p-3 mx-3 mt-3 rounded-xl bg-slate-50 border border-slate-200">
+        <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">Kelas Aktif</label>
+        <select id="active-class-select" onchange="switchActiveClass(this.value)" class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500"></select>
+        <div id="active-class-meta" class="mt-1.5 text-[11px] text-slate-500 flex justify-between"></div>
+      </div>
+
+      <!-- Nav Menu -->
+      <nav class="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
+        <button data-nav="dashboard" onclick="navigateTo('dashboard')" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-50 transition">
+          <i data-lucide="layout-dashboard" class="w-4 h-4"></i> Dashboard
+        </button>
+        <button data-nav="students" onclick="navigateTo('students')" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-50 transition">
+          <i data-lucide="users" class="w-4 h-4"></i> Data Siswa
+        </button>
+        <button data-nav="attendance" onclick="navigateTo('attendance')" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-50 transition">
+          <i data-lucide="calendar-check-2" class="w-4 h-4"></i> Absensi Siswa
+        </button>
+        <button data-nav="grades" onclick="navigateTo('grades')" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-50 transition">
+          <i data-lucide="file-spreadsheet" class="w-4 h-4"></i> Daftar Nilai
+        </button>
+        <button data-nav="recap" onclick="navigateTo('recap')" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-50 transition">
+          <i data-lucide="award" class="w-4 h-4"></i> Rekap Nilai
+        </button>
+        <div class="pt-3 mt-3 border-t border-slate-100">
+          <p class="px-3.5 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Administrasi</p>
+          <button data-nav="classes" onclick="navigateTo('classes')" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-50 transition">
+            <i data-lucide="school" class="w-4 h-4"></i> Pengaturan Kelas
+          </button>
+          <button data-nav="settings" onclick="navigateTo('settings')" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-50 transition">
+            <i data-lucide="settings" class="w-4 h-4"></i> Pengaturan Website
+          </button>
+        </div>
+      </nav>
+
+      <!-- Footer Info -->
+      <div class="p-3 border-t border-slate-100 text-xs text-slate-500">
+        <div class="flex items-center justify-between">
+          <span class="truncate" id="sidebar-teacher-name">Budi Santoso, S.Pd</span>
+          <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700">Lokal</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <main id="main-content" class="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 max-w-[1600px] mx-auto">
+
+      <!-- Print Header (Hidden on screen, shown on print) -->
+      <div id="print-header" class="print-only mb-4 pb-3 border-b-2 border-slate-800">
+        <div class="flex items-center justify-between gap-4">
+          <div class="flex items-center gap-3">
+            <img id="print-logo" src="https://placehold.co/64x64/059669/ffffff?text=ST" alt="Logo" class="w-14 h-14 object-cover border border-slate-400" />
+            <div>
+              <div id="print-school-name" class="text-lg font-extrabold uppercase tracking-wide">SD NEGERI 01 NUSANTARA</div>
+              <div id="print-doc-title" class="text-sm font-bold text-slate-700">DOKUMEN ADMINISTRASI</div>
+              <div id="print-doc-meta" class="text-xs text-slate-600"></div>
+            </div>
+          </div>
+          <div class="text-right text-xs">
+            <div id="print-year-sem" class="font-semibold"></div>
+            <div id="print-teacher" class="text-slate-600"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== 1. DASHBOARD ==================== -->
+      <section id="view-dashboard" class="space-y-6">
+        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 bg-gradient-to-r from-emerald-50 via-sky-50 to-indigo-50 p-5 sm:p-6 rounded-2xl border border-emerald-100 shadow-sm">
+          <div class="flex items-center gap-4">
+            <img id="dash-logo" src="https://placehold.co/64x64/059669/ffffff?text=ST" alt="Logo Sekolah" onerror="this.src='https://placehold.co/64x64/059669/ffffff?text=ST'" class="w-16 h-16 rounded-2xl object-cover border-2 border-white shadow-sm shrink-0" />
+            <div>
+              <div class="inline-flex items-center gap-2 px-3 py-0.5 rounded-full text-xs font-bold bg-white/80 text-emerald-700 border border-emerald-200 mb-1.5">
+                <span id="dash-jenjang">SD/MI</span> • <span id="dash-kelas">Kelas 5A</span>
+              </div>
+              <h2 id="dash-school-name" class="text-xl sm:text-2xl font-extrabold text-slate-900">SD Negeri 01 Nusantara</h2>
+              <p class="text-sm text-slate-600">
+                Guru: <strong id="dash-teacher" class="text-slate-800">Budi Santoso, S.Pd</strong> •
+                TP: <strong id="dash-year" class="text-slate-800">2026/2027</strong> •
+                Semester: <strong id="dash-semester" class="text-slate-800">Ganjil</strong>
+              </p>
+            </div>
+          </div>
+          <div class="flex flex-wrap gap-2 no-print">
+            <button onclick="navigateTo('attendance')" class="px-4 py-2.5 rounded-xl text-sm font-semibold text-white theme-bg theme-bg-hover shadow-sm transition flex items-center gap-2">
+              <i data-lucide="calendar-check-2" class="w-4 h-4"></i> Input Absensi
+            </button>
+            <button onclick="navigateTo('grades')" class="px-4 py-2.5 rounded-xl text-sm font-semibold border border-sky-200 bg-white text-sky-700 hover:bg-sky-50 shadow-sm transition flex items-center gap-2">
+              <i data-lucide="file-spreadsheet" class="w-4 h-4"></i> Input Nilai
+            </button>
+          </div>
+        </div>
+
+        <!-- KPI Cards -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3">
+          <div class="bg-gradient-to-br from-white to-slate-50 p-4 rounded-2xl border border-slate-200 border-t-4 border-t-slate-500 shadow-sm">
+            <div class="text-xs font-semibold text-slate-500">Total Siswa</div>
+            <div id="kpi-total" class="text-2xl font-extrabold text-slate-800 mt-1">0</div>
+          </div>
+          <div class="bg-gradient-to-br from-white to-sky-50 p-4 rounded-2xl border border-sky-100 border-t-4 border-t-sky-400 shadow-sm">
+            <div class="text-xs font-semibold text-sky-700">Laki-laki</div>
+            <div id="kpi-male" class="text-2xl font-extrabold text-sky-600 mt-1">0</div>
+          </div>
+          <div class="bg-gradient-to-br from-white to-pink-50 p-4 rounded-2xl border border-pink-100 border-t-4 border-t-pink-400 shadow-sm">
+            <div class="text-xs font-semibold text-pink-700">Perempuan</div>
+            <div id="kpi-female" class="text-2xl font-extrabold text-pink-600 mt-1">0</div>
+          </div>
+          <div class="bg-gradient-to-br from-white to-emerald-50 p-4 rounded-2xl border border-emerald-100 border-t-4 border-t-emerald-500 shadow-sm">
+            <div class="text-xs font-semibold text-emerald-700">Hadir Hari Ini</div>
+            <div id="kpi-h" class="text-2xl font-extrabold text-emerald-600 mt-1">0</div>
+          </div>
+          <div class="bg-gradient-to-br from-white to-blue-50 p-4 rounded-2xl border border-blue-100 border-t-4 border-t-blue-500 shadow-sm">
+            <div class="text-xs font-semibold text-blue-700">Sakit</div>
+            <div id="kpi-s" class="text-2xl font-extrabold text-blue-600 mt-1">0</div>
+          </div>
+          <div class="bg-gradient-to-br from-white to-amber-50 p-4 rounded-2xl border border-amber-100 border-t-4 border-t-amber-400 shadow-sm">
+            <div class="text-xs font-semibold text-amber-700">Izin</div>
+            <div id="kpi-i" class="text-2xl font-extrabold text-amber-500 mt-1">0</div>
+          </div>
+          <div class="bg-gradient-to-br from-white to-rose-50 p-4 rounded-2xl border border-rose-100 border-t-4 border-t-rose-500 shadow-sm">
+            <div class="text-xs font-semibold text-rose-700">Alfa</div>
+            <div id="kpi-a" class="text-2xl font-extrabold text-rose-600 mt-1">0</div>
+          </div>
+          <div class="bg-gradient-to-br from-white to-violet-50 p-4 rounded-2xl border border-violet-100 border-t-4 border-t-violet-500 shadow-sm">
+            <div class="text-xs font-semibold text-violet-700">Rata-rata Nilai</div>
+            <div id="kpi-avg" class="text-2xl font-extrabold text-violet-600 mt-1">0.0</div>
+          </div>
+        </div>
+
+        <!-- Charts & Grade Summary -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div class="bg-white p-5 rounded-2xl border border-sky-100 shadow-sm lg:col-span-2">
+            <div class="flex items-center justify-between mb-4">
+              <div>
+                <h3 class="font-bold text-slate-900">Grafik Kehadiran Bulanan</h3>
+                <p class="text-xs text-slate-500">Rekap Hadir, Sakit, Izin, dan Alfa pada bulan aktif</p>
+              </div>
+              <span id="dash-att-month" class="text-xs font-semibold px-3 py-1 rounded-full bg-sky-50 text-sky-700 border border-sky-100"></span>
+            </div>
+            <div class="h-64"><canvas id="chart-attendance"></canvas></div>
+          </div>
+
+          <div class="bg-white p-5 rounded-2xl border border-emerald-100 shadow-sm">
+            <h3 class="font-bold text-slate-900 mb-1">Ringkasan Nilai Siswa</h3>
+            <p class="text-xs text-slate-500 mb-4">Berdasarkan batas ketuntasan aktif</p>
+            <div class="space-y-3 text-sm">
+              <div class="flex justify-between p-3 rounded-xl bg-emerald-50 border border-emerald-100">
+                <span class="text-emerald-800 font-medium">Nilai Tertinggi</span>
+                <span id="sum-max" class="font-extrabold text-emerald-700">0.0</span>
+              </div>
+              <div class="flex justify-between p-3 rounded-xl bg-rose-50 border border-rose-100">
+                <span class="text-rose-800 font-medium">Nilai Terendah</span>
+                <span id="sum-min" class="font-extrabold text-rose-600">0.0</span>
+              </div>
+              <div class="flex justify-between p-3 rounded-xl bg-sky-50 border border-sky-100">
+                <span class="text-sky-800 font-medium">Siswa Tuntas</span>
+                <span id="sum-pass" class="font-extrabold text-sky-700">0</span>
+              </div>
+              <div class="flex justify-between p-3 rounded-xl bg-amber-50 border border-amber-100">
+                <span class="text-amber-800 font-medium">Belum Memiliki Nilai</span>
+                <span id="sum-ungraded" class="font-extrabold text-amber-600">0</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-white p-5 rounded-2xl border border-violet-100 shadow-sm">
+          <div class="flex items-center justify-between mb-4">
+            <div>
+              <h3 class="font-bold text-slate-900">Grafik Perkembangan Nilai per Materi</h3>
+              <p class="text-xs text-slate-500">Rata-rata Nilai Akhir (NA) tiap kelompok materi formatif</p>
+            </div>
+          </div>
+          <div class="h-64"><canvas id="chart-grades"></canvas></div>
+        </div>
+      </section>
+
+      <!-- ==================== 2. DATA SISWA ==================== -->
+      <section id="view-students" class="hidden space-y-5">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-white p-5 rounded-2xl border border-slate-200 shadow-sm no-print">
+          <div>
+            <h2 class="text-xl font-extrabold text-slate-900">Data Siswa</h2>
+            <p class="text-sm text-slate-500">Kelola daftar siswa tanpa batasan jumlah pada kelas aktif</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="openStudentModal()" class="px-3.5 py-2 rounded-xl text-sm font-semibold text-white theme-bg theme-bg-hover flex items-center gap-1.5">
+              <i data-lucide="user-plus" class="w-4 h-4"></i> Tambah Siswa
+            </button>
+            <label class="px-3.5 py-2 rounded-xl text-sm font-semibold border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 cursor-pointer flex items-center gap-1.5">
+              <i data-lucide="upload" class="w-4 h-4"></i> Import Excel
+              <input type="file" accept=".xlsx,.xls,.csv" onchange="importStudentsExcel(event)" class="hidden" />
+            </label>
+            <button onclick="exportStudentsExcel()" class="px-3.5 py-2 rounded-xl text-sm font-semibold border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 flex items-center gap-1.5">
+              <i data-lucide="download" class="w-4 h-4"></i> Export Excel
+            </button>
+            <button onclick="printCurrentView('students', 'portrait')" class="px-3.5 py-2 rounded-xl text-sm font-semibold bg-slate-800 text-white hover:bg-slate-900 flex items-center gap-1.5">
+              <i data-lucide="printer" class="w-4 h-4"></i> Cetak / PDF
+            </button>
+          </div>
+        </div>
+
+        <div class="bg-white p-4 rounded-2xl border borde
